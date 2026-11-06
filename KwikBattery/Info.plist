@@ -25,6 +25,8 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<!-- Menu-bar-only app: no Dock icon, no app menu. -->
+	<key>IslandIntegration</key>
+	<integer>1</integer>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>

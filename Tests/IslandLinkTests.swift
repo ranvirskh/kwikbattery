@@ -58,6 +58,13 @@ struct IslandLinkTests {
                   "icon for \(id) is a plain symbol name (Isle's rule)")
         }
 
+        // --- Which apps understand the protocol -----------------------------------------------------------------------------
+        check(IslandLink.supportsIntegration(["IslandIntegration": 1]), "an app that declares version 1 is supported")
+        check(IslandLink.supportsIntegration(["IslandIntegration": 3]), "a newer version is supported")
+        check(!IslandLink.supportsIntegration(["IslandIntegration": 0]), "version 0 is not")
+        check(!IslandLink.supportsIntegration(["IslandIntegration": "1"]), "a non-number is not")
+        check(!IslandLink.supportsIntegration([:]) && !IslandLink.supportsIntegration(nil), "an app that says nothing is an older app")
+
         print("\n\(checks) checks, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

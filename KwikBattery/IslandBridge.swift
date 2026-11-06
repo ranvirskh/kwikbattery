@@ -10,8 +10,11 @@ import AppKit
 
 @MainActor
 enum IslandBridge {
+    /// Isle is running and new enough to understand our messages.
     static var isleIsRunning: Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: IslandLink.isleBundleID).isEmpty
+        NSRunningApplication.runningApplications(withBundleIdentifier: IslandLink.isleBundleID).contains {
+            $0.bundleURL.flatMap { Bundle(url: $0)?.infoDictionary }.map { IslandLink.supportsIntegration($0) } ?? false
+        }
     }
 
     /// Mirrors one of KwikBattery's alerts as an Isle pop-up. No-op when Isle isn't running or the user switched it off.

@@ -19,6 +19,13 @@ enum IslandLink {
     static let popupNotification = "com.ranvirskh.island.popup"
     static let showPanelNotification = "com.kwikbattery.showPanel"
     static let version = 1
+    /// Info.plist key under which an app says which version of this protocol it understands (Isle, KwikBattery and Glance 2 all use it).
+    static let integrationKey = "IslandIntegration"
+
+    /// True when the app's Info.plist says it understands this protocol. An older Isle that doesn't would just drop our messages.
+    static func supportsIntegration(_ infoDictionary: [String: Any]?) -> Bool {
+        ((infoDictionary?[integrationKey] as? Int) ?? 0) >= version
+    }
 
     // MARK: - Isle asks KwikBattery to open its panel
 

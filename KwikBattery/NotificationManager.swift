@@ -289,6 +289,8 @@ final class NotificationManager: ObservableObject {
         center.add(request) { error in
             if let error { NSLog("KwikBattery: failed to deliver notification: \(error)") }
         }
+        // Also shown in the notch when Isle is running (does nothing otherwise).
+        IslandBridge.forward(alertID: id, title: title, body: body)
     }
 }
 

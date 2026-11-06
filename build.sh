@@ -147,11 +147,20 @@ if [[ "$MODE" == "--test" ]]; then
     "$SRC/HealthForecast.swift" "$SRC/LimitPayoff.swift" "$SRC/AppEnergyAlerts.swift" \
     Tests/InsightsTests.swift Tests/UsageInsightsTests.swift Tests/FeatureTests.swift \
     -o "$TEST_OUT/insights-tests"
+  echo "==> Compiling Isle link tests"
+  xcrun swiftc \
+    -parse-as-library \
+    -swift-version 5 \
+    -target "$(uname -m)-apple-macos$MIN_MACOS" \
+    -sdk "$SDK" \
+    "$SRC/IslandLink.swift" Tests/IslandLinkTests.swift \
+    -o "$TEST_OUT/island-link-tests"
   echo "==> Running"
   TEST_STATUS=0
   "$TEST_OUT/power-tests" || TEST_STATUS=1
   "$TEST_OUT/policy-tests" || TEST_STATUS=1
   "$TEST_OUT/insights-tests" || TEST_STATUS=1
+  "$TEST_OUT/island-link-tests" || TEST_STATUS=1
   exit $TEST_STATUS
 fi
 

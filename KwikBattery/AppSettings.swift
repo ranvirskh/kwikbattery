@@ -46,6 +46,9 @@ enum SettingsKey {
     static let notifyAppEnergy      = "notifyAppEnergy"
     static let appEnergyWatts       = "appEnergyWatts"           // watts (Double)
     static let ignoredEnergyApps    = "ignoredEnergyApps"        // app ids, one per line
+
+    // 1.12
+    static let showAlertsInIsle     = "showAlertsInIsle"         // mirror alerts as Isle pop-ups while Isle is running
 }
 
 enum SettingsDefault {
@@ -75,6 +78,7 @@ enum SettingsDefault {
     static let openPanelHotKey      = HotKeyChoice.off.rawValue
     static let notifyAppEnergy      = true
     static let appEnergyWatts       = 8.0
+    static let showAlertsInIsle     = true
 }
 
 enum AppSettings {
@@ -110,6 +114,7 @@ enum AppSettings {
             SettingsKey.openPanelHotKey:     SettingsDefault.openPanelHotKey,
             SettingsKey.notifyAppEnergy:     SettingsDefault.notifyAppEnergy,
             SettingsKey.appEnergyWatts:      SettingsDefault.appEnergyWatts,
+            SettingsKey.showAlertsInIsle:    SettingsDefault.showAlertsInIsle,
         ])
     }
 
@@ -137,6 +142,7 @@ enum AppSettings {
     static var deviceLowThreshold: Double { defaults.double(forKey: SettingsKey.deviceLowThreshold) }
     static var notifyAppEnergy: Bool     { defaults.bool(forKey: SettingsKey.notifyAppEnergy) }
     static var appEnergyWatts: Double    { defaults.double(forKey: SettingsKey.appEnergyWatts) }
+    static var showAlertsInIsle: Bool    { defaults.bool(forKey: SettingsKey.showAlertsInIsle) }
     /// App ids the user chose not to be warned about, one per line (a single
     /// string, so Settings can watch it with @AppStorage).
     static var ignoredEnergyApps: [String] {

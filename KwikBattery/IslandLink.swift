@@ -1,0 +1,75 @@
+//
+//  IslandLink.swift
+//  KwikBattery
+//
+//  The pure half of KwikBattery's connection to Isle (the notch app). Foundation and CoreGraphics only, so
+//  `bash build.sh --test` can compile and check it on its own. The app half is IslandBridge.swift.
+//
+//  Two messages, both DistributedNotificationCenter notifications. Any process can post those, so both directions validate
+//  everything and the worst a stranger can do is show a short line (to Isle) or open the battery panel (here).
+//    KwikBattery -> Isle: a pop-up for a battery alert ("Battery Low", "Charging Slowly", …).
+//    Isle -> KwikBattery: "open the panel", with where Isle's battery icon is so the panel can hang from it.
+//
+
+import Foundation
+import CoreGraphics
+
+enum IslandLink {
+    static let isleBundleID = "local.isle.app"
+    static let popupNotification = "com.ranvirskh.island.popup"
+    static let showPanelNotification = "com.kwikbattery.showPanel"
+    static let version = 1
+
+    // MARK: - Isle asks KwikBattery to open its panel
+
+    struct PanelRequest: Equatable {
+        /// Where Isle's battery icon is, in AppKit screen coordinates. nil: open the panel from the menu bar item as usual.
+        var anchor: CGRect?
+    }
+
+    /// nil unless the message is a version 1 request. A malformed or absurd anchor is dropped, not rejected: the panel still opens.
+    static func parsePanelRequest(_ info: [AnyHashable: Any]?) -> PanelRequest? {
+        guard (info?["v"] as? Int) == version else { return nil }
+        guard let x = info?["x"] as? Double, let y = info?["y"] as? Double,
+              let w = info?["w"] as? Double, let h = info?["h"] as? Double,
+              [x, y, w, h].allSatisfy(\.isFinite),
+              abs(x) < 100_000, abs(y) < 100_000, (1...2_000).contains(w), (1...1_000).contains(h)
+        else { return PanelRequest(anchor: nil) }
+        return PanelRequest(anchor: CGRect(x: x, y: y, width: w, height: h))
+    }
+
+    // MARK: - KwikBattery tells Isle about an alert
+
+    /// The userInfo for an Isle pop-up showing one of KwikBattery's alerts. `alertID` is the alert's own id ("low", "full", …).
+    static func popupInfo(alertID: String, title: String, body: String) -> [String: Any] {
+        var info: [String: Any] = [
+            "v": version,
+            "source": "kwikbattery",
+            "id": sanitizedID(alertID),
+            "symbol": symbol(forAlert: alertID),
+            "title": String(title.prefix(40)),
+        ]
+        let subtitle = String(body.prefix(80))
+        if !subtitle.isEmpty { info["subtitle"] = subtitle }
+        return info
+    }
+
+    /// Isle accepts 1–64 of A–Z a–z 0–9 . _ - ; anything else becomes "-".
+    static func sanitizedID(_ id: String) -> String {
+        let cleaned = String(id.map { $0.isASCII && ($0.isLetter || $0.isNumber || ".-_".contains($0)) ? $0 : "-" }.prefix(64))
+        return cleaned.isEmpty ? "alert" : cleaned
+    }
+
+    static func symbol(forAlert id: String) -> String {
+        switch id {
+        case "full": return "battery.100percent.bolt"
+        case "low": return "battery.25percent"
+        case "health": return "heart.text.square"
+        case "slow": return "tortoise.fill"
+        case "hot": return "thermometer.high"
+        case "weak-charger": return "bolt.slash.fill"
+        case "paused": return "pause.circle.fill"
+        default: return "battery.100percent"
+        }
+    }
+}

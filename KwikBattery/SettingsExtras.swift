@@ -128,6 +128,7 @@ struct NotificationExtrasSettings: View {
     @AppStorage(SettingsKey.notifyAppEnergy) private var notifyAppEnergy = SettingsDefault.notifyAppEnergy
     @AppStorage(SettingsKey.appEnergyWatts) private var appEnergyWatts = SettingsDefault.appEnergyWatts
     @AppStorage(SettingsKey.ignoredEnergyApps) private var ignoredRaw = ""
+    @AppStorage(SettingsKey.showAlertsInIsle) private var showAlertsInIsle = SettingsDefault.showAlertsInIsle
 
     private var ignoredCount: Int { ignoredRaw.split(separator: "\n").filter { !$0.isEmpty }.count }
 
@@ -194,6 +195,11 @@ struct NotificationExtrasSettings: View {
                 .controlSize(.small)
             }
         }
+
+        Toggle("Also show these alerts in Isle", isOn: $showAlertsInIsle)
+        Text("Only while the Isle notch app is running. Without Isle, nothing changes.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 
     private func labeledSlider(title: String, value: Binding<Double>, range: ClosedRange<Double>,

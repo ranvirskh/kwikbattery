@@ -42,6 +42,8 @@
 		34709F8070B87042D01C933E /* KwikBatteryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C087E5D265B75A132A00A7DD /* KwikBatteryApp.swift */; };
 		CB016DA789272C07F3979AB7 /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13FE6295CEAC7DDC1CAF158 /* MenuBarController.swift */; };
 		50E491EAEB049E1FE2338370 /* MenuBarIconRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D27AA9F7E6149772D3FBA506 /* MenuBarIconRenderer.swift */; };
+		F63DA45776144B2083A34A8D /* IslandLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647ABAB1C55C4820BC25ADEF /* IslandLink.swift */; };
+		FB25A4D8C2C44D67AD1E0CD0 /* IslandBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC56C93FB90442D9BDF38FB6 /* IslandBridge.swift */; };
 		94A7163B7B6A5DA7B7F8DB7A /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F150B2896A4E6DA6A517594C /* NotificationManager.swift */; };
 		E19263B0A428417F61F89867 /* PanelComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4122C8DCDEA3CEFF3B987F0 /* PanelComponents.swift */; };
 		19DDCF562E937CC99D866FDE /* PowerFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3D051729E0AEEA5EAC2077A /* PowerFlowView.swift */; };
@@ -90,6 +92,8 @@
 		C087E5D265B75A132A00A7DD /* KwikBatteryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KwikBatteryApp.swift; sourceTree = "<group>"; };
 		A13FE6295CEAC7DDC1CAF158 /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
 		D27AA9F7E6149772D3FBA506 /* MenuBarIconRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIconRenderer.swift; sourceTree = "<group>"; };
+		647ABAB1C55C4820BC25ADEF /* IslandLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandLink.swift; sourceTree = "<group>"; };
+		FC56C93FB90442D9BDF38FB6 /* IslandBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandBridge.swift; sourceTree = "<group>"; };
 		F150B2896A4E6DA6A517594C /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		E4122C8DCDEA3CEFF3B987F0 /* PanelComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelComponents.swift; sourceTree = "<group>"; };
 		A3D051729E0AEEA5EAC2077A /* PowerFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerFlowView.swift; sourceTree = "<group>"; };
@@ -147,6 +151,8 @@
 				C087E5D265B75A132A00A7DD /* KwikBatteryApp.swift */,
 				A13FE6295CEAC7DDC1CAF158 /* MenuBarController.swift */,
 				D27AA9F7E6149772D3FBA506 /* MenuBarIconRenderer.swift */,
+				647ABAB1C55C4820BC25ADEF /* IslandLink.swift */,
+				FC56C93FB90442D9BDF38FB6 /* IslandBridge.swift */,
 				F150B2896A4E6DA6A517594C /* NotificationManager.swift */,
 				E4122C8DCDEA3CEFF3B987F0 /* PanelComponents.swift */,
 				A3D051729E0AEEA5EAC2077A /* PowerFlowView.swift */,
@@ -266,6 +272,8 @@
 				34709F8070B87042D01C933E /* KwikBatteryApp.swift in Sources */,
 				CB016DA789272C07F3979AB7 /* MenuBarController.swift in Sources */,
 				50E491EAEB049E1FE2338370 /* MenuBarIconRenderer.swift in Sources */,
+				F63DA45776144B2083A34A8D /* IslandLink.swift in Sources */,
+				FB25A4D8C2C44D67AD1E0CD0 /* IslandBridge.swift in Sources */,
 				94A7163B7B6A5DA7B7F8DB7A /* NotificationManager.swift in Sources */,
 				E19263B0A428417F61F89867 /* PanelComponents.swift in Sources */,
 				19DDCF562E937CC99D866FDE /* PowerFlowView.swift in Sources */,

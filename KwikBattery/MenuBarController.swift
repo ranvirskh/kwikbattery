@@ -13,6 +13,8 @@ import Combine
 final class MenuBarController: NSObject, NSPopoverDelegate {
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
+    /// Invisible window the panel hangs from when Isle opens it (see `showPanel(anchoredTo:)`).
+    private var anchorWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
     /// Last values actually drawn, so identical updates don't redraw the icon.
     private var lastDrawn: (percentage: Int, state: ChargingState, showPercent: Bool)?
@@ -59,6 +61,9 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             .map { _ in true }
             .prepend(true)
 
+        // Isle's battery icon asks for the panel, hanging from where its icon is. Nothing happens without Isle.
+        IslandBridge.onPanelRequest { [weak self] anchor in self?.showPanel(anchoredTo: anchor) }
+
         // Optional global shortcut that opens the panel (Settings › General).
         GlobalHotKey.shared.onPress = { [weak self] in self?.togglePopover(nil) }
         GlobalHotKey.shared.apply(AppSettings.openPanelHotKey)
@@ -86,25 +91,54 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         if popover.isShown {
             popover.performClose(sender)
         } else {
-            BatteryMonitor.shared.setLiveUpdates(true)   // 1-second updates while open
-            BluetoothDeviceMonitor.shared.refreshIfStale()
-            BluetoothDeviceMonitor.shared.setActive(true)
-            // Sampling is switched off in popoverDidClose, but NSPopover reuses
-            // its content view, so SwiftUI's .onAppear never fires again on a
-            // reopen -- leaving the list frozen on its first reading. Restart it
-            // here, honouring whether the user has the section collapsed.
-            if UserDefaults.standard.object(forKey: "panel.energyExpanded") as? Bool ?? true {
-                AppEnergyMonitor.shared.setActive(true)
-            }
-            AnimationBudget.shared.setActive(true)
-            UpdateChecker.shared.checkIfDue()
-            NSApp.activate()
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
+            openPopover(relativeTo: button.bounds, of: button)
         }
     }
 
+    /// Opens the panel hanging from `anchor` (a rectangle in screen coordinates — Isle's battery icon), or from the menu bar item
+    /// when there is no usable anchor. Does nothing if the panel is already open, so a repeated request is harmless.
+    private func showPanel(anchoredTo anchor: CGRect?) {
+        guard !popover.isShown else { return }
+        guard let anchor, NSScreen.screens.contains(where: { $0.frame.intersects(anchor) }) else {
+            if let button = statusItem.button { openPopover(relativeTo: button.bounds, of: button) }
+            return
+        }
+        // A popover needs a view to hang from, and Isle's icon is in another app: put a see-through, click-through window exactly
+        // over it and hang the panel from that. It goes away when the panel closes.
+        let window = NSWindow(contentRect: anchor, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.ignoresMouseEvents = true
+        window.level = .statusBar
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        window.isReleasedWhenClosed = false
+        window.orderFrontRegardless()
+        anchorWindow = window
+        if let view = window.contentView { openPopover(relativeTo: view.bounds, of: view) }
+    }
+
+    private func openPopover(relativeTo bounds: NSRect, of view: NSView) {
+        BatteryMonitor.shared.setLiveUpdates(true)   // 1-second updates while open
+        BluetoothDeviceMonitor.shared.refreshIfStale()
+        BluetoothDeviceMonitor.shared.setActive(true)
+        // Sampling is switched off in popoverDidClose, but NSPopover reuses
+        // its content view, so SwiftUI's .onAppear never fires again on a
+        // reopen -- leaving the list frozen on its first reading. Restart it
+        // here, honouring whether the user has the section collapsed.
+        if UserDefaults.standard.object(forKey: "panel.energyExpanded") as? Bool ?? true {
+            AppEnergyMonitor.shared.setActive(true)
+        }
+        AnimationBudget.shared.setActive(true)
+        UpdateChecker.shared.checkIfDue()
+        NSApp.activate()
+        popover.show(relativeTo: bounds, of: view, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        anchorWindow?.orderOut(nil)
+        anchorWindow = nil
         BatteryMonitor.shared.setLiveUpdates(false)
         AppEnergyMonitor.shared.setActive(false)
         AnimationBudget.shared.setActive(false)

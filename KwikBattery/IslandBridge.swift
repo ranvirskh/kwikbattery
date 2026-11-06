@@ -25,22 +25,70 @@ enum IslandBridge {
             userInfo: IslandLink.popupInfo(alertID: alertID, title: title, body: body), deliverImmediately: true)
     }
 
-    /// Calls `open` whenever Isle (or anyone) asks for the panel: where to hang it, and whether to show just the summary.
-    static func onPanelRequest(_ open: @escaping @MainActor (IslandLink.PanelRequest) -> Void) {
+    private static var summaryLiveWork: DispatchWorkItem?
+
+    /// Sends Isle the current battery summary (level, time left, power flow) and keeps live 1-second readings going for a few
+    /// seconds, so the card Isle draws moves like KwikBattery's own panel. Isle asks again every couple of seconds while its card is open.
+    static func publishSummary() {
+        guard AppSettings.showAlertsInIsle, isleIsRunning else { return }
+        BatteryMonitor.shared.setLiveUpdates(true)
+        summaryLiveWork?.cancel()
+        let stop = DispatchWorkItem { BatteryMonitor.shared.setLiveUpdates(false) }
+        summaryLiveWork = stop
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: stop)
+
+        let info = BatteryMonitor.shared.info
+        guard info.hasBattery else { return }
+        let time = timeText(for: info)
+        let state: String
+        switch info.state {
+        case .charging: state = "charging"
+        case .discharging: state = "discharging"
+        case .full: state = "full"
+        case .notCharging: state = "onAC"
+        case .noBattery: state = "noBattery"
+        }
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name(IslandLink.summaryNotification), object: nil,
+            userInfo: IslandLink.summaryInfo(percent: info.percentage, state: state, timeTitle: time.title, timeValue: time.value,
+                                             watts: info.systemLoadWatts, pluggedIn: info.isPluggedIn, adapterWatts: info.adapterWatts),
+            deliverImmediately: true)
+    }
+
+    /// The same "time left" / "until full" the panel's headline card shows.
+    private static func timeText(for info: BatteryInfo) -> (title: String, value: String) {
+        let title = info.state == .charging ? "UNTIL FULL" : "TIME LEFT"
+        switch info.state {
+        case .charging:
+            return (title, info.timeToFullMinutes.map { Format.duration(minutes: $0) } ?? "Calculating")
+        case .discharging:
+            let minutes = RunTimeStore.shared.timeToEmpty(for: info, smooth: AppSettings.smoothTimeEstimate)
+            return (title, minutes.map { Format.duration(minutes: $0) } ?? "Calculating")
+        case .full: return (title, "Full")
+        case .notCharging: return (title, "On AC")
+        case .noBattery: return (title, "—")
+        }
+    }
+
+    /// Answers Isle's request for a battery summary.
+    static func onSummaryRequest() {
         DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name(IslandLink.showPanelNotification), object: nil, queue: .main) { note in
+            forName: Notification.Name(IslandLink.summaryRequestNotification), object: nil, queue: .main) { note in
             MainActor.assumeIsolated {
-                guard let request = IslandLink.parsePanelRequest(note.userInfo) else { return }
-                open(request)
+                guard IslandLink.isSummaryRequest(note.userInfo) else { return }
+                publishSummary()
             }
         }
     }
 
-    /// Calls `close` when Isle says its island has closed, so the summary it asked for doesn't outlive it.
-    static func onPanelHide(_ close: @escaping @MainActor () -> Void) {
+    /// Calls `open` whenever Isle (or anyone) asks for the panel. `anchor` is where to hang it, when Isle said where its icon is.
+    static func onPanelRequest(_ open: @escaping @MainActor (CGRect?) -> Void) {
         DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name(IslandLink.hidePanelNotification), object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { close() }
+            forName: Notification.Name(IslandLink.showPanelNotification), object: nil, queue: .main) { note in
+            MainActor.assumeIsolated {
+                guard let request = IslandLink.parsePanelRequest(note.userInfo) else { return }
+                open(request.anchor)
+            }
         }
     }
 }

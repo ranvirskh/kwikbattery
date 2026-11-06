@@ -35,16 +35,33 @@ struct IslandLinkTests {
         check(IslandLink.parsePanelRequest(["v": 1, "x": 9_999_999.0, "y": 1.0, "w": 5.0, "h": 5.0])?.anchor == nil, "an off-the-map anchor is dropped")
         check(IslandLink.parsePanelRequest(["v": 2, "x": 1.0, "y": 1.0, "w": 5.0, "h": 5.0]) == nil, "an unknown version is ignored entirely")
         check(IslandLink.parsePanelRequest(nil) == nil, "a message with no payload is ignored")
-        check(IslandLink.parsePanelRequest(["v": 1])?.compact == false, "no style asks for the full panel")
-        check(IslandLink.parsePanelRequest(["v": 1, "style": "summary"])?.compact == true, "style summary asks for the brief summary")
-        check(IslandLink.parsePanelRequest(["v": 1, "style": "bogus"])?.compact == false, "an unknown style falls back to the full panel")
-        check(IslandLink.parsePanelRequest(["v": 1, "style": 5])?.compact == false, "a non-string style is ignored")
-        check(IslandLink.parsePanelRequest(["v": 1, "style": "summary", "x": 1.0, "y": 2.0, "w": 3.0, "h": 4.0])
-                == IslandLink.PanelRequest(anchor: CGRect(x: 1, y: 2, width: 3, height: 4), compact: true), "style and anchor travel together")
-        check(IslandLink.parsePanelRequest(["v": 1, "style": "summary", "w": 0.0, "x": 1.0, "y": 1.0, "h": 4.0])
-                == IslandLink.PanelRequest(anchor: nil, compact: true), "a bad anchor keeps the requested style")
-        check(IslandLink.hidePanelNotification == "com.kwikbattery.hidePanel", "the hide message keeps its agreed name")
         check(IslandLink.parsePanelRequest(["x": 1.0, "y": 1.0, "w": 5.0, "h": 5.0]) == nil, "a message with no version is ignored")
+
+        // --- Isle asks for the battery summary -----------------------------------------------------------------------------
+        check(IslandLink.isSummaryRequest(["v": 1]), "a version 1 summary request is answered")
+        check(!IslandLink.isSummaryRequest(["v": 2]) && !IslandLink.isSummaryRequest(nil) && !IslandLink.isSummaryRequest([:]),
+              "anything else is not")
+        let summary = IslandLink.summaryInfo(percent: 33, state: "discharging", timeTitle: "TIME LEFT", timeValue: "56m",
+                                             watts: 14.1, pluggedIn: false, adapterWatts: nil)
+        check(summary["percent"] as? Int == 33 && summary["state"] as? String == "discharging", "summary carries level and state")
+        check(summary["timeTitle"] as? String == "TIME LEFT" && summary["timeValue"] as? String == "56m", "summary carries time left")
+        check(summary["watts"] as? Double == 14.1 && summary["sourceTitle"] as? String == "Battery" && summary["sourceDetail"] as? String == "33%",
+              "on battery the source is the battery at its level")
+        let plugged = IslandLink.summaryInfo(percent: 80, state: "charging", timeTitle: "UNTIL FULL", timeValue: "40m",
+                                             watts: 60, pluggedIn: true, adapterWatts: 96)
+        check(plugged["sourceTitle"] as? String == "Adapter" && plugged["sourceDetail"] as? String == "96 W", "plugged in the source is the adapter")
+        check(IslandLink.summaryInfo(percent: 80, state: "full", timeTitle: "T", timeValue: "V", watts: nil, pluggedIn: true,
+                                     adapterWatts: nil)["sourceDetail"] as? String == "Plugged in", "an adapter with no rating still reads sensibly")
+        check(IslandLink.summaryInfo(percent: 150, state: "full", timeTitle: "T", timeValue: "V", watts: nil, pluggedIn: false, adapterWatts: nil)["percent"] as? Int == 100,
+              "a level above 100 is clamped")
+        check(IslandLink.summaryInfo(percent: -4, state: "full", timeTitle: "T", timeValue: "V", watts: nil, pluggedIn: false, adapterWatts: nil)["percent"] as? Int == 0,
+              "a negative level is clamped")
+        check(IslandLink.summaryInfo(percent: 5, state: "full", timeTitle: "T", timeValue: "V", watts: .nan, pluggedIn: false, adapterWatts: nil)["watts"] == nil,
+              "a NaN wattage is left out")
+        check(IslandLink.summaryInfo(percent: 5, state: "full", timeTitle: "T", timeValue: "V", watts: 5_000, pluggedIn: false, adapterWatts: nil)["watts"] == nil,
+              "an absurd wattage is left out")
+        check((IslandLink.summaryInfo(percent: 5, state: "full", timeTitle: String(repeating: "t", count: 40), timeValue: "V",
+                                      watts: nil, pluggedIn: false, adapterWatts: nil)["timeTitle"] as? String)?.count == 12, "long text is cut short")
 
         // --- KwikBattery tells Isle about an alert --------------------------------------------------------------------
         let low = IslandLink.popupInfo(alertID: "low", title: "Battery Low", body: "20% left")

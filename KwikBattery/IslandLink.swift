@@ -18,7 +18,10 @@ enum IslandLink {
     static let isleBundleID = "local.isle.app"
     static let popupNotification = "com.ranvirskh.island.popup"
     static let showPanelNotification = "com.kwikbattery.showPanel"
-    static let hidePanelNotification = "com.kwikbattery.hidePanel"
+    /// Isle asks for a fresh snapshot of the battery summary it draws in its island.
+    static let summaryRequestNotification = "com.kwikbattery.requestSummary"
+    /// KwikBattery's answer; Isle validates it (see KwikBatterySummary there).
+    static let summaryNotification = "com.ranvirskh.island.battery"
     static let version = 1
     /// Info.plist key under which an app says which version of this protocol it understands (Isle, KwikBattery and Glance 2 all use it).
     static let integrationKey = "IslandIntegration"
@@ -33,20 +36,39 @@ enum IslandLink {
     struct PanelRequest: Equatable {
         /// Where Isle's battery icon is, in AppKit screen coordinates. nil: open the panel from the menu bar item as usual.
         var anchor: CGRect?
-        /// Isle asks for "style": "summary": just the battery level, time left and power flow, not the whole panel.
-        var compact = false
     }
 
     /// nil unless the message is a version 1 request. A malformed or absurd anchor is dropped, not rejected: the panel still opens.
     static func parsePanelRequest(_ info: [AnyHashable: Any]?) -> PanelRequest? {
         guard (info?["v"] as? Int) == version else { return nil }
-        let compact = (info?["style"] as? String) == "summary"
         guard let x = info?["x"] as? Double, let y = info?["y"] as? Double,
               let w = info?["w"] as? Double, let h = info?["h"] as? Double,
               [x, y, w, h].allSatisfy(\.isFinite),
               abs(x) < 100_000, abs(y) < 100_000, (1...2_000).contains(w), (1...1_000).contains(h)
-        else { return PanelRequest(anchor: nil, compact: compact) }
-        return PanelRequest(anchor: CGRect(x: x, y: y, width: w, height: h), compact: compact)
+        else { return PanelRequest(anchor: nil) }
+        return PanelRequest(anchor: CGRect(x: x, y: y, width: w, height: h))
+    }
+
+    // MARK: - Isle asks for the battery summary
+
+    static func isSummaryRequest(_ info: [AnyHashable: Any]?) -> Bool { (info?["v"] as? Int) == version }
+
+    /// The snapshot Isle draws as its battery card: level, time left and power flow. All strings are short and plain, because Isle
+    /// shows them as they are. `state` is one of charging, discharging, full, onAC, noBattery.
+    static func summaryInfo(percent: Int, state: String, timeTitle: String, timeValue: String, watts: Double?,
+                            pluggedIn: Bool, adapterWatts: Int?) -> [String: Any] {
+        var info: [String: Any] = [
+            "v": version,
+            "source": "kwikbattery",
+            "percent": min(100, max(0, percent)),
+            "state": state,
+            "timeTitle": String(timeTitle.prefix(12)),
+            "timeValue": String(timeValue.prefix(12)),
+            "sourceTitle": pluggedIn ? "Adapter" : "Battery",
+            "sourceDetail": pluggedIn ? (adapterWatts.map { "\($0) W" } ?? "Plugged in") : "\(min(100, max(0, percent)))%",
+        ]
+        if let watts, watts.isFinite, watts >= 0, watts < 1_000 { info["watts"] = watts }
+        return info
     }
 
     // MARK: - KwikBattery tells Isle about an alert

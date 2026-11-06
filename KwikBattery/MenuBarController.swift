@@ -36,6 +36,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         .environmentObject(HealthHistory.shared)
         .environmentObject(EnergyHistory.shared)
         .environment(\.colorScheme, .dark)
+        // Esc closes the panel, like any menu bar panel.
+        .onExitCommand { [weak self] in self?.popover.performClose(nil) }
 
         let hosting = NSHostingController(rootView: panel)
         hosting.sizingOptions = .preferredContentSize   // popover follows SwiftUI's size

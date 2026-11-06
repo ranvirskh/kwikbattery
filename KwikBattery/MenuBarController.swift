@@ -13,6 +13,8 @@ import Combine
 final class MenuBarController: NSObject, NSPopoverDelegate {
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
+    /// The brief battery / time left / power flow summary Isle asks for. Separate from `popover`, so it never disturbs the full panel.
+    private let summaryPopover = NSPopover()
     /// Invisible window the panel hangs from when Isle opens it (see `showPanel(anchoredTo:)`).
     private var anchorWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
@@ -47,6 +49,25 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         popover.appearance = NSAppearance(named: .darkAqua)
         popover.delegate = self
 
+        // The summary shown from Isle's battery icon: same data, just the headline and the power flow.
+        let summary = BatteryPanelView(openSettings: {}, compact: true)
+            .environmentObject(monitor)
+            .environmentObject(devices)
+            .environmentObject(AppEnergyMonitor.shared)
+            .environmentObject(AnimationBudget.shared)
+            .environmentObject(UpdateChecker.shared)
+            .environmentObject(HealthHistory.shared)
+            .environmentObject(EnergyHistory.shared)
+            .environment(\.colorScheme, .dark)
+            .onExitCommand { [weak self] in self?.summaryPopover.performClose(nil) }
+        let summaryHosting = NSHostingController(rootView: summary)
+        summaryHosting.sizingOptions = .preferredContentSize
+        summaryPopover.contentViewController = summaryHosting
+        summaryPopover.behavior = .transient
+        summaryPopover.animates = true
+        summaryPopover.appearance = NSAppearance(named: .darkAqua)
+        summaryPopover.delegate = self
+
         // --- Status item button ----------------------------------------------
         if let button = statusItem.button {
             button.target = self
@@ -64,7 +85,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             .prepend(true)
 
         // Isle's battery icon asks for the panel, hanging from where its icon is. Nothing happens without Isle.
-        IslandBridge.onPanelRequest { [weak self] anchor in self?.showPanel(anchoredTo: anchor) }
+        IslandBridge.onPanelRequest { [weak self] request in self?.showPanel(request) }
+        IslandBridge.onPanelHide { [weak self] in self?.summaryPopover.performClose(nil) }
 
         // Optional global shortcut that opens the panel (Settings › General).
         GlobalHotKey.shared.onPress = { [weak self] in self?.togglePopover(nil) }
@@ -99,10 +121,12 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     /// Opens the panel hanging from `anchor` (a rectangle in screen coordinates — Isle's battery icon), or from the menu bar item
     /// when there is no usable anchor. Does nothing if the panel is already open, so a repeated request is harmless.
-    private func showPanel(anchoredTo anchor: CGRect?) {
-        guard !popover.isShown else { return }
+    private func showPanel(_ request: IslandLink.PanelRequest) {
+        let anchor = request.anchor
+        let shown = request.compact ? summaryPopover : popover
+        guard !shown.isShown else { return }
         guard let anchor, NSScreen.screens.contains(where: { $0.frame.intersects(anchor) }) else {
-            if let button = statusItem.button { openPopover(relativeTo: button.bounds, of: button) }
+            if let button = statusItem.button { open(request.compact, relativeTo: button.bounds, of: button) }
             return
         }
         // A popover needs a view to hang from, and Isle's icon is in another app: put a see-through, click-through window exactly
@@ -117,7 +141,15 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         window.isReleasedWhenClosed = false
         window.orderFrontRegardless()
         anchorWindow = window
-        if let view = window.contentView { openPopover(relativeTo: view.bounds, of: view) }
+        if let view = window.contentView { open(request.compact, relativeTo: view.bounds, of: view) }
+    }
+
+    private func open(_ compact: Bool, relativeTo bounds: NSRect, of view: NSView) {
+        guard compact else { openPopover(relativeTo: bounds, of: view); return }
+        BatteryMonitor.shared.setLiveUpdates(true)
+        AnimationBudget.shared.setActive(true)
+        NSApp.activate()
+        summaryPopover.show(relativeTo: bounds, of: view, preferredEdge: .minY)
     }
 
     private func openPopover(relativeTo bounds: NSRect, of view: NSView) {
@@ -141,6 +173,12 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         anchorWindow?.orderOut(nil)
         anchorWindow = nil
+        if (notification.object as? NSPopover) === summaryPopover {
+            // The summary only needed live battery readings and animations; it never started the device or energy sampling.
+            BatteryMonitor.shared.setLiveUpdates(false)
+            AnimationBudget.shared.setActive(false)
+            return
+        }
         BatteryMonitor.shared.setLiveUpdates(false)
         AppEnergyMonitor.shared.setActive(false)
         AnimationBudget.shared.setActive(false)

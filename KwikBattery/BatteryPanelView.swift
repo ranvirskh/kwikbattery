@@ -32,11 +32,35 @@ struct BatteryPanelView: View {
     @AppStorage(SettingsKey.smoothTimeEstimate) private var smoothTimeEstimate = SettingsDefault.smoothTimeEstimate
 
     let openSettings: () -> Void
+    /// The brief summary Isle asks for: battery level and time left, then the power flow, and nothing else.
+    var compact = false
 
     private var info: BatteryInfo { monitor.info }
     private var levelColor: Color { info.levelColor }
 
     var body: some View {
+        if compact { compactBody } else { fullBody }
+    }
+
+    private var compactBody: some View {
+        VStack(spacing: 8) {
+            if info.hasBattery {
+                heroCard
+                PowerElectricalView(info: info, compact: true)
+                    .padding(.horizontal, 4)
+            } else {
+                noBatteryCard
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 10)
+        .frame(width: 330)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(background)
+        .foregroundStyle(Color.white)
+    }
+
+    private var fullBody: some View {
         VStack(spacing: 6) {
             topBar
 

@@ -23,13 +23,15 @@ struct PowerElectricalView: View {
     @ObservedObject private var sessions = DischargeSessionStore.shared
     @ObservedObject private var chargeControl = ChargeControl.shared
     let info: BatteryInfo
+    /// Just the flow diagram: no usage / voltage / current header and no status footer (the summary Isle asks for).
+    var compact = false
 
     private let green = Color(red: 0.26, green: 0.84, blue: 0.42)
     private let blue  = Color(red: 0.42, green: 0.70, blue: 1.00)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            metricsHeader
+            if !compact { metricsHeader }
 
             HStack(spacing: 5) {
                 Image(systemName: "dot.radiowaves.left.and.right")
@@ -47,7 +49,7 @@ struct PowerElectricalView: View {
                            destinations: destinations)
                 .frame(height: 96)
 
-            statusFooter
+            if !compact { statusFooter }
         }
     }
 

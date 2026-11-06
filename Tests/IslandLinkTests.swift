@@ -35,6 +35,15 @@ struct IslandLinkTests {
         check(IslandLink.parsePanelRequest(["v": 1, "x": 9_999_999.0, "y": 1.0, "w": 5.0, "h": 5.0])?.anchor == nil, "an off-the-map anchor is dropped")
         check(IslandLink.parsePanelRequest(["v": 2, "x": 1.0, "y": 1.0, "w": 5.0, "h": 5.0]) == nil, "an unknown version is ignored entirely")
         check(IslandLink.parsePanelRequest(nil) == nil, "a message with no payload is ignored")
+        check(IslandLink.parsePanelRequest(["v": 1])?.compact == false, "no style asks for the full panel")
+        check(IslandLink.parsePanelRequest(["v": 1, "style": "summary"])?.compact == true, "style summary asks for the brief summary")
+        check(IslandLink.parsePanelRequest(["v": 1, "style": "bogus"])?.compact == false, "an unknown style falls back to the full panel")
+        check(IslandLink.parsePanelRequest(["v": 1, "style": 5])?.compact == false, "a non-string style is ignored")
+        check(IslandLink.parsePanelRequest(["v": 1, "style": "summary", "x": 1.0, "y": 2.0, "w": 3.0, "h": 4.0])
+                == IslandLink.PanelRequest(anchor: CGRect(x: 1, y: 2, width: 3, height: 4), compact: true), "style and anchor travel together")
+        check(IslandLink.parsePanelRequest(["v": 1, "style": "summary", "w": 0.0, "x": 1.0, "y": 1.0, "h": 4.0])
+                == IslandLink.PanelRequest(anchor: nil, compact: true), "a bad anchor keeps the requested style")
+        check(IslandLink.hidePanelNotification == "com.kwikbattery.hidePanel", "the hide message keeps its agreed name")
         check(IslandLink.parsePanelRequest(["x": 1.0, "y": 1.0, "w": 5.0, "h": 5.0]) == nil, "a message with no version is ignored")
 
         // --- KwikBattery tells Isle about an alert --------------------------------------------------------------------

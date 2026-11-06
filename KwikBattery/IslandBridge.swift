@@ -25,14 +25,22 @@ enum IslandBridge {
             userInfo: IslandLink.popupInfo(alertID: alertID, title: title, body: body), deliverImmediately: true)
     }
 
-    /// Calls `open` whenever Isle (or anyone) asks for the panel. `anchor` is where to hang it, when Isle said where its icon is.
-    static func onPanelRequest(_ open: @escaping @MainActor (CGRect?) -> Void) {
+    /// Calls `open` whenever Isle (or anyone) asks for the panel: where to hang it, and whether to show just the summary.
+    static func onPanelRequest(_ open: @escaping @MainActor (IslandLink.PanelRequest) -> Void) {
         DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name(IslandLink.showPanelNotification), object: nil, queue: .main) { note in
             MainActor.assumeIsolated {
                 guard let request = IslandLink.parsePanelRequest(note.userInfo) else { return }
-                open(request.anchor)
+                open(request)
             }
+        }
+    }
+
+    /// Calls `close` when Isle says its island has closed, so the summary it asked for doesn't outlive it.
+    static func onPanelHide(_ close: @escaping @MainActor () -> Void) {
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(IslandLink.hidePanelNotification), object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { close() }
         }
     }
 }

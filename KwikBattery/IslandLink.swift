@@ -18,6 +18,7 @@ enum IslandLink {
     static let isleBundleID = "local.isle.app"
     static let popupNotification = "com.ranvirskh.island.popup"
     static let showPanelNotification = "com.kwikbattery.showPanel"
+    static let hidePanelNotification = "com.kwikbattery.hidePanel"
     static let version = 1
     /// Info.plist key under which an app says which version of this protocol it understands (Isle, KwikBattery and Glance 2 all use it).
     static let integrationKey = "IslandIntegration"
@@ -32,17 +33,20 @@ enum IslandLink {
     struct PanelRequest: Equatable {
         /// Where Isle's battery icon is, in AppKit screen coordinates. nil: open the panel from the menu bar item as usual.
         var anchor: CGRect?
+        /// Isle asks for "style": "summary": just the battery level, time left and power flow, not the whole panel.
+        var compact = false
     }
 
     /// nil unless the message is a version 1 request. A malformed or absurd anchor is dropped, not rejected: the panel still opens.
     static func parsePanelRequest(_ info: [AnyHashable: Any]?) -> PanelRequest? {
         guard (info?["v"] as? Int) == version else { return nil }
+        let compact = (info?["style"] as? String) == "summary"
         guard let x = info?["x"] as? Double, let y = info?["y"] as? Double,
               let w = info?["w"] as? Double, let h = info?["h"] as? Double,
               [x, y, w, h].allSatisfy(\.isFinite),
               abs(x) < 100_000, abs(y) < 100_000, (1...2_000).contains(w), (1...1_000).contains(h)
-        else { return PanelRequest(anchor: nil) }
-        return PanelRequest(anchor: CGRect(x: x, y: y, width: w, height: h))
+        else { return PanelRequest(anchor: nil, compact: compact) }
+        return PanelRequest(anchor: CGRect(x: x, y: y, width: w, height: h), compact: compact)
     }
 
     // MARK: - KwikBattery tells Isle about an alert

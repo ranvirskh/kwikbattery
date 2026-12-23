@@ -46,12 +46,29 @@ final class UpdateChecker: ObservableObject {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0"
     }
 
-    /// Called at launch and when the popover opens; only hits the network once a day.
+    /// Called at launch and when the popover opens. Checks at most every 10
+    /// minutes, and a 30-minute timer keeps a menu bar app that is never opened
+    /// current too. GitHub has no push channel for an unsigned app, so polling
+    /// is the only way; an ETag makes "nothing new" replies (304) free.
     func checkIfDue() {
+        startPeriodicChecks()
         let defaults = UserDefaults.standard
         let last = defaults.object(forKey: lastCheckKey) as? Date ?? .distantPast
-        guard Date().timeIntervalSince(last) > 24 * 60 * 60 else { return }
+        guard Date().timeIntervalSince(last) > 10 * 60 else { return }
         check()
+    }
+
+    private var periodicTimer: Timer?
+    private var etag: String?
+
+    private func startPeriodicChecks() {
+        guard periodicTimer == nil else { return }
+        let t = Timer(timeInterval: 30 * 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkIfDue() }
+        }
+        t.tolerance = 5 * 60
+        RunLoop.main.add(t, forMode: .common)
+        periodicTimer = t
     }
 
     /// `hasSuffix("github.com")` also matches `evilgithub.com`. Require either
@@ -91,6 +108,7 @@ final class UpdateChecker: ObservableObject {
     }
 
     private func performCheck() async {
+        let previous = state
         state = .checking
         UserDefaults.standard.set(Date(), forKey: lastCheckKey)
 
@@ -102,13 +120,21 @@ final class UpdateChecker: ObservableObject {
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("KwikBattery/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 15
+        if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        request.cachePolicy = .reloadIgnoringLocalCacheData
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, http.statusCode == 304 {
+                // Nothing new since the last reply: keep whatever we showed.
+                if case .checking = state { state = (previous == .checking) ? .upToDate : previous }
+                return
+            }
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 state = .failed("GitHub returned an error")
                 return
             }
+            etag = http.value(forHTTPHeaderField: "ETag")
             guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let tag = json["tag_name"] as? String else {
                 state = .failed("Unexpected response")
